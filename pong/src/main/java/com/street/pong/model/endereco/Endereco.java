@@ -9,7 +9,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-@Entity
 @Table(
         name = "endereco",
         uniqueConstraints = @UniqueConstraint(
@@ -57,7 +56,7 @@ public class Endereco extends UuidEntity {
         this.bairro = enderecoBuilder.getBairro();
         this.cidade = enderecoBuilder.getCidade();
         this.estado = enderecoBuilder.getEstado();
-        this.cep = enderecoBuilder.getComplemento();
+        this.cep = enderecoBuilder.getCep();
         this.complemento = enderecoBuilder.getComplemento();
     }
 }

@@ -1,5 +1,6 @@
 package com.street.pong.model.telefone;
 
+import com.street.pong.model.abstract_entities.UuidEntity;
 import com.street.pong.model.pessoa.Pessoa;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -8,7 +9,6 @@ import lombok.NoArgsConstructor;
 
 import java.util.UUID;
 
-@Entity
 @Table(
         name = "telefone",
         uniqueConstraints = @UniqueConstraint(
@@ -18,12 +18,7 @@ import java.util.UUID;
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Telefone {
-
-    @Id
-    @GeneratedValue
-    @Column(updatable = false, nullable = false)
-    private UUID id;
+public class Telefone extends UuidEntity {
 
     @Column(nullable = false, length = 2)
     private String ddd;
