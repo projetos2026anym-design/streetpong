@@ -2,6 +2,8 @@
 
 set -Eeuo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 CONTAINER_NAME="oracle-local"
 IMAGE_NAME="gvenzl/oracle-xe:21-slim-faststart"
 DOCKER_PLATFORM="linux/amd64"
@@ -14,9 +16,21 @@ APP_USER="pong"
 APP_PASSWORD="pong"
 PDB_NAME="XEPDB1"
 
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+info()    { echo -e "${CYAN}[info]${NC}  $*"; }
+success() { echo -e "${GREEN}[ok]${NC}    $*"; }
+warn()    { echo -e "${YELLOW}[warn]${NC}  $*"; }
+error()   { echo -e "${RED}[erro]${NC}  $*" >&2; }
+
 function print_usage() {
   echo "Uso:"
   echo "  ./dev.sh up       Sobe o Oracle local e cria/atualiza o usuário da aplicação"
+  echo "  ./dev.sh stop     Para o container sem remover"
   echo "  ./dev.sh down     Remove o container Oracle local"
   echo "  ./dev.sh restart  Remove e sobe novamente o Oracle local"
   echo "  ./dev.sh logs     Mostra logs do Oracle"
@@ -33,64 +47,41 @@ function container_running() {
   docker ps --format '{{.Names}}' | grep -Eq "^${CONTAINER_NAME}$"
 }
 
-function start_container() {
-  if container_exists; then
-    echo "Container ${CONTAINER_NAME} já existe."
+# wait_until <descrição> <tentativas> <intervalo_seg> <função_de_check>
+function wait_until() {
+  local desc="$1" max="$2" interval="$3"
+  shift 3
 
-    if container_running; then
-      echo "Container ${CONTAINER_NAME} já está rodando."
-    else
-      echo "Iniciando container ${CONTAINER_NAME}..."
-      docker start "${CONTAINER_NAME}"
-    fi
-  else
-    echo "Criando container ${CONTAINER_NAME}..."
-
-    docker run -d \
-      --platform "${DOCKER_PLATFORM}" \
-      --name "${CONTAINER_NAME}" \
-      -p "${HOST_PORT}:${CONTAINER_PORT}" \
-      -e ORACLE_PASSWORD="${ORACLE_PASSWORD}" \
-      -e APP_USER="${APP_USER}" \
-      -e APP_USER_PASSWORD="${APP_PASSWORD}" \
-      "${IMAGE_NAME}"
-  fi
-}
-
-function wait_for_oracle_instance() {
-  echo "Aguardando instância Oracle responder..."
-
-  for attempt in {1..90}; do
-    result=$(docker exec -i "${CONTAINER_NAME}" bash -lc "sqlplus -L -S / as sysdba" <<'SQL' || true
-SET HEADING OFF;
-SET FEEDBACK OFF;
-SET PAGESIZE 0;
-SELECT status FROM v$instance;
-EXIT;
-SQL
-)
-
-    if echo "${result}" | grep -q "OPEN"; then
-      echo "Instância Oracle está aberta."
+  info "Aguardando ${desc}..."
+  for attempt in $(seq 1 "$max"); do
+    if "$@" >/dev/null 2>&1; then
+      success "${desc} pronto."
       return 0
     fi
-
-    echo "Tentativa ${attempt}/90: instância Oracle ainda não está pronta..."
-    sleep 5
+    echo "    tentativa ${attempt}/${max}..."
+    sleep "$interval"
   done
 
-  echo "Oracle não ficou pronto dentro do tempo esperado."
+  error "${desc} não ficou pronto a tempo."
   echo ""
   echo "Últimos logs:"
   docker logs --tail=100 "${CONTAINER_NAME}"
   exit 1
 }
 
-function wait_for_pdb() {
-  echo "Aguardando PDB ${PDB_NAME} ficar em READ WRITE..."
+function check_oracle_instance() {
+  docker exec -i "${CONTAINER_NAME}" bash -lc "sqlplus -L -S / as sysdba" <<'SQL' | grep -q "OPEN"
+SET HEADING OFF;
+SET FEEDBACK OFF;
+SET PAGESIZE 0;
+SELECT status FROM v$instance;
+EXIT;
+SQL
+}
 
-  for attempt in {1..90}; do
-    result=$(docker exec -i "${CONTAINER_NAME}" bash -lc "sqlplus -L -S / as sysdba" <<SQL || true
+function check_pdb() {
+  local result
+  result=$(docker exec -i "${CONTAINER_NAME}" bash -lc "sqlplus -L -S / as sysdba" <<SQL || true
 SET HEADING OFF;
 SET FEEDBACK OFF;
 SET PAGESIZE 0;
@@ -117,54 +108,55 @@ SELECT open_mode
 EXIT;
 SQL
 )
-
-    if echo "${result}" | grep -q "READ WRITE"; then
-      echo "PDB ${PDB_NAME} está em READ WRITE."
-      return 0
-    fi
-
-    echo "Tentativa ${attempt}/90: PDB ${PDB_NAME} ainda não está pronto..."
-    sleep 5
-  done
-
-  echo "PDB ${PDB_NAME} não ficou pronto dentro do tempo esperado."
-  echo ""
-  echo "Últimos logs:"
-  docker logs --tail=100 "${CONTAINER_NAME}"
-  exit 1
+  echo "${result}" | grep -q "READ WRITE"
 }
 
-function wait_for_host_listener() {
-  echo "Aguardando listener Oracle responder no host localhost:${HOST_PORT}..."
+function check_listener() {
+  nc -z localhost "${HOST_PORT}"
+}
 
-  for attempt in {1..90}; do
-    if nc -z localhost "${HOST_PORT}" >/dev/null 2>&1; then
-      echo "Listener Oracle está acessível pelo host."
-      return 0
+function wait_for_oracle() {
+  wait_until "instância Oracle"        90 5 check_oracle_instance
+  wait_until "PDB ${PDB_NAME}"         90 5 check_pdb
+  wait_until "listener :${HOST_PORT}"  90 2 check_listener
+}
+
+function ensure_running() {
+  if ! container_exists; then
+    error "Container ${CONTAINER_NAME} não existe. Execute: ./dev.sh up"
+    exit 1
+  fi
+
+  if ! container_running; then
+    info "Container parado. Iniciando..."
+    docker start "${CONTAINER_NAME}"
+    wait_for_oracle
+  fi
+}
+
+function start_container() {
+  if container_exists; then
+    if container_running; then
+      warn "Container ${CONTAINER_NAME} já está rodando."
+    else
+      info "Iniciando container ${CONTAINER_NAME}..."
+      docker start "${CONTAINER_NAME}"
     fi
-
-    echo "Tentativa ${attempt}/90: listener ainda não acessível no host..."
-    sleep 2
-  done
-
-  echo "Listener Oracle não ficou acessível no host dentro do tempo esperado."
-  echo ""
-  echo "Status do container:"
-  docker ps -a --filter "name=${CONTAINER_NAME}"
-
-  echo ""
-  echo "Portas publicadas:"
-  docker port "${CONTAINER_NAME}" || true
-
-  echo ""
-  echo "Últimos logs:"
-  docker logs --tail=100 "${CONTAINER_NAME}"
-
-  exit 1
+  else
+    info "Criando container ${CONTAINER_NAME}..."
+    docker run -d \
+      --platform "${DOCKER_PLATFORM}" \
+      --name "${CONTAINER_NAME}" \
+      -p "${HOST_PORT}:${CONTAINER_PORT}" \
+      -e ORACLE_PASSWORD="${ORACLE_PASSWORD}" \
+      -e APP_USER="${APP_USER}" \
+      -e APP_USER_PASSWORD="${APP_PASSWORD}" \
+      "${IMAGE_NAME}"
+  fi
 }
 
 function create_or_update_app_user() {
-  echo "Criando/atualizando usuário ${APP_USER} no PDB ${PDB_NAME}..."
+  info "Criando/atualizando usuário ${APP_USER} no PDB ${PDB_NAME}..."
 
   docker exec -i "${CONTAINER_NAME}" bash -lc "sqlplus -L -S / as sysdba" <<SQL
 WHENEVER SQLERROR EXIT SQL.SQLCODE;
@@ -188,49 +180,97 @@ BEGIN
 END;
 /
 
-GRANT CREATE SESSION TO ${APP_USER};
-GRANT CREATE TABLE TO ${APP_USER};
-GRANT CREATE SEQUENCE TO ${APP_USER};
-GRANT CREATE VIEW TO ${APP_USER};
+GRANT CREATE SESSION   TO ${APP_USER};
+GRANT CREATE TABLE     TO ${APP_USER};
+GRANT CREATE SEQUENCE  TO ${APP_USER};
+GRANT CREATE VIEW      TO ${APP_USER};
 GRANT CREATE PROCEDURE TO ${APP_USER};
-GRANT CREATE TRIGGER TO ${APP_USER};
+GRANT CREATE TRIGGER   TO ${APP_USER};
 
 EXIT;
 SQL
 
-  echo "Usuário ${APP_USER} pronto."
+  success "Usuário ${APP_USER} pronto."
+}
+
+function resolve_java21() {
+  # Verifica se o java corrente já é 21+
+  if [[ -n "${JAVA_HOME:-}" && -x "${JAVA_HOME}/bin/java" ]]; then
+    local v
+    v=$("${JAVA_HOME}/bin/java" -version 2>&1 | awk -F '"' '/version/ {print $2}' | cut -d. -f1)
+    [[ "${v}" -ge 21 ]] && echo "${JAVA_HOME}" && return 0
+  fi
+
+  # sdkman: versão atual
+  local sdk_current="${HOME}/.sdkman/candidates/java/current"
+  if [[ -x "${sdk_current}/bin/java" ]]; then
+    local v
+    v=$("${sdk_current}/bin/java" -version 2>&1 | awk -F '"' '/version/ {print $2}' | cut -d. -f1)
+    [[ "${v}" -ge 21 ]] && echo "${sdk_current}" && return 0
+  fi
+
+  # sdkman: qualquer instalação 21.x
+  for d in "${HOME}"/.sdkman/candidates/java/21.*/; do
+    [[ -x "${d}/bin/java" ]] && echo "${d%/}" && return 0
+  done
+
+  return 1
+}
+
+function run_migrations() {
+  info "Rodando migrations Flyway..."
+
+  local java_home
+  if java_home=$(resolve_java21); then
+    JAVA_HOME="${java_home}" "${SCRIPT_DIR}/mvnw" \
+      -f "${SCRIPT_DIR}/pom.xml" \
+      --no-transfer-progress \
+      flyway:migrate \
+      "-Dflyway.url=jdbc:oracle:thin:@localhost:${HOST_PORT}/${PDB_NAME}" \
+      "-Dflyway.user=${APP_USER}" \
+      "-Dflyway.password=${APP_PASSWORD}"
+  else
+    warn "Java 21 não encontrado — migrations não foram aplicadas automaticamente."
+    warn "Execute: JAVA_HOME=<caminho-jdk21> ./mvnw flyway:migrate"
+    return 0
+  fi
+
+  success "Migrations aplicadas."
 }
 
 function up() {
   start_container
-  wait_for_oracle_instance
-  wait_for_pdb
-  wait_for_host_listener
+  wait_for_oracle
   create_or_update_app_user
-  wait_for_host_listener
+  run_migrations
 
   echo ""
-  echo "Ambiente local pronto."
-  echo "JDBC URL: jdbc:oracle:thin:@localhost:${HOST_PORT}/${PDB_NAME}"
-  echo "Usuário: ${APP_USER}"
-  echo "Senha: ${APP_PASSWORD}"
-
+  success "Ambiente local pronto."
+  echo "  JDBC: jdbc:oracle:thin:@localhost:${HOST_PORT}/${PDB_NAME}"
+  echo "  User: ${APP_USER} / ${APP_PASSWORD}"
   echo ""
-  echo "Portas publicadas:"
-  docker port "${CONTAINER_NAME}" || true
+  echo "  Teste: ./dev.sh sql"
+}
 
-  echo ""
-  echo "Teste de conexão:"
-  echo "  ./dev.sh sql"
+function stop() {
+  if container_running; then
+    info "Parando container ${CONTAINER_NAME}..."
+    docker stop "${CONTAINER_NAME}"
+    success "Container parado (dados preservados)."
+  elif container_exists; then
+    warn "Container ${CONTAINER_NAME} já está parado."
+  else
+    warn "Container ${CONTAINER_NAME} não existe."
+  fi
 }
 
 function down() {
   if container_exists; then
-    echo "Removendo container ${CONTAINER_NAME}..."
+    info "Removendo container ${CONTAINER_NAME}..."
     docker rm -f "${CONTAINER_NAME}"
-    echo "Container removido."
+    success "Container removido."
   else
-    echo "Container ${CONTAINER_NAME} não existe."
+    warn "Container ${CONTAINER_NAME} não existe."
   fi
 }
 
@@ -241,77 +281,39 @@ function restart() {
 
 function logs() {
   if ! container_exists; then
-    echo "Container ${CONTAINER_NAME} não existe."
+    error "Container ${CONTAINER_NAME} não existe."
     exit 1
   fi
-
   docker logs -f "${CONTAINER_NAME}"
 }
 
 function status() {
-  docker ps -a --filter "name=${CONTAINER_NAME}"
+  docker ps -a --filter "name=${CONTAINER_NAME}" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+  if container_running; then
+    echo ""
+    echo "  JDBC: jdbc:oracle:thin:@localhost:${HOST_PORT}/${PDB_NAME}"
+    echo "  User: ${APP_USER} / ${APP_PASSWORD}"
+  fi
 }
 
 function sql() {
-  if ! container_exists; then
-    echo "Container ${CONTAINER_NAME} não existe. Execute:"
-    echo "  ./dev.sh up"
-    exit 1
-  fi
-
-  if ! container_running; then
-    echo "Container ${CONTAINER_NAME} está parado. Iniciando..."
-    docker start "${CONTAINER_NAME}"
-    wait_for_oracle_instance
-    wait_for_pdb
-    wait_for_host_listener
-  fi
-
+  ensure_running
   docker exec -it "${CONTAINER_NAME}" sqlplus "${APP_USER}/${APP_PASSWORD}@localhost:${CONTAINER_PORT}/${PDB_NAME}"
 }
 
 function sys() {
-  if ! container_exists; then
-    echo "Container ${CONTAINER_NAME} não existe. Execute:"
-    echo "  ./dev.sh up"
-    exit 1
-  fi
-
-  if ! container_running; then
-    echo "Container ${CONTAINER_NAME} está parado. Iniciando..."
-    docker start "${CONTAINER_NAME}"
-    wait_for_oracle_instance
-    wait_for_pdb
-    wait_for_host_listener
-  fi
-
+  ensure_running
   docker exec -it "${CONTAINER_NAME}" sqlplus / as sysdba
 }
 
 case "${1:-}" in
-  up)
-    up
-    ;;
-  down)
-    down
-    ;;
-  restart)
-    restart
-    ;;
-  logs)
-    logs
-    ;;
-  status)
-    status
-    ;;
-  sql)
-    sql
-    ;;
-  sys)
-    sys
-    ;;
-  *)
-    print_usage
-    exit 1
-    ;;
+  up)      up      ;;
+  stop)    stop    ;;
+  down)    down    ;;
+  restart) restart ;;
+  logs)    logs    ;;
+  status)  status  ;;
+  sql)     sql     ;;
+  sys)     sys     ;;
+  *)       print_usage; exit 1 ;;
 esac

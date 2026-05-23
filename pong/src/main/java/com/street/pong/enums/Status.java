@@ -11,7 +11,6 @@ import java.util.stream.Collectors;
 
 @Getter
 public enum Status {
-
     ATIVO("A", "ATIVO"),
     BLOQUEADO("B", "BLOQUEADO"),
     INATIVO("I", "INATIVO"),

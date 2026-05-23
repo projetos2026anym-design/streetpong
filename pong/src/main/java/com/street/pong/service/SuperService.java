@@ -1,24 +1,20 @@
 package com.street.pong.service;
 
-import com.street.pong.model.abstract_entities.UuidEntity;
+import com.street.pong.model.UuidEntity;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.io.Serializable;
-import java.util.UUID;
 
 
 @Transactional
 @RequiredArgsConstructor
-public abstract class SuperService<T extends UuidEntity, I extends Serializable> {
+public abstract class SuperService<T extends UuidEntity, I extends Serializable, R extends JpaRepository<T, I>> {
 
-    protected final JpaRepository<T, I> repository;
+    protected final R repository;
 
     public T save(T entidade) {
-        if (entidade.getUuid() == null) {
-            entidade.setUuid(UUID.randomUUID());
-        }
         return repository.save(entidade);
     }
 
