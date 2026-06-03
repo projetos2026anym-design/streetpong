@@ -1,5 +1,6 @@
 package com.street.pong.enums;
 
+import com.street.pong.exception.EnumInvalidoException;
 import lombok.Getter;
 
 import java.util.Arrays;
@@ -33,7 +34,7 @@ public enum StatusConsumo {
         }
         StatusConsumo status = CODIGO_MAP.get(codigo);
         if (status == null) {
-            throw new IllegalArgumentException("StatusConsumo inválido: " + codigo);
+            throw new EnumInvalidoException("StatusConsumo inválido: " + codigo);
         }
         return status;
     }

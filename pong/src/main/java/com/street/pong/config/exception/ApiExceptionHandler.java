@@ -3,15 +3,16 @@ package com.street.pong.config.exception;
 import com.fasterxml.jackson.databind.JsonMappingException.Reference;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.PropertyBindingException;
-import com.street.pong.exception.AcessoNegadoException;
-import com.street.pong.exception.ConditionFailedException;
+import com.street.pong.exception.core.AcessoNegadoException;
 import com.street.pong.exception.EntidadeNaoEncontradaException;
-import com.street.pong.exception.EntityNotFound;
-import com.street.pong.exception.FormatCPFInvalidException;
-import com.street.pong.exception.PongException;
+import com.street.pong.exception.PreCondicaoFalhouException;
+import com.street.pong.exception.core.PongException;
+import com.street.pong.exception.RegistroNaoEncontradoException;
 import com.street.pong.exception.SemPermissaoException;
+import com.street.pong.exception.SemRoleAliancaException;
 import com.street.pong.exception.SemTokenException;
 import com.street.pong.exception.UsuarioSemPermissaoException;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -163,6 +164,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleExceptionInternal(ex, body, headers, status, request);
     }
 
+    @ExceptionHandler(JwtException.class)
+    public ResponseEntity<?> handleJwtException(JwtException ex, WebRequest request) {
+        Problem problem = Problem.createProblemMsgGenerica(HttpStatus.UNAUTHORIZED, ProblemType.ACESSO_NEGADO,
+                ex.getMessage(), ExceptionType.ERROR, null);
+        return handleExceptionInternal(ex, problem, new HttpHeaders(), HttpStatus.UNAUTHORIZED, request);
+    }
+
     @ExceptionHandler(SemTokenException.class)
     public ResponseEntity<?> handleSemTokenException(SemTokenException ex, WebRequest request) {
         Problem problem = Problem.createProblemMsgGenerica(HttpStatus.UNAUTHORIZED, ProblemType.ACESSO_NEGADO, ex.getMessage(),
@@ -175,6 +183,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         Problem problem = Problem.createProblemMsgGenerica(HttpStatus.UNAUTHORIZED, ProblemType.ACESSO_NEGADO, ex.getMessage(),
                 ex.getExceptionType(), ex.getContextToken());
         return handleExceptionInternal(ex, problem, new HttpHeaders(), problem.getStatus(), request);
+    }
+
+    @ExceptionHandler(SemRoleAliancaException.class)
+    public ResponseEntity<?> handleSemRoleAlianca(SemRoleAliancaException ex, WebRequest request) {
+        Problem problem = Problem.createProblemMsgGenerica(HttpStatus.FORBIDDEN, ProblemType.ACESSO_NEGADO, ex.getMessage(),
+                ex.getExceptionType(), ex.getContextToken());
+        return handleExceptionInternal(ex, problem, new HttpHeaders(), HttpStatus.FORBIDDEN, request);
     }
 
     @ExceptionHandler(AcessoNegadoException.class)
@@ -207,27 +222,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, new HttpHeaders(), problem.getStatus(), request);
     }
 
-    @ExceptionHandler(EntityNotFound.class)
-    public ResponseEntity<?> handleEntityNotFound(EntityNotFound ex, WebRequest request) {
+    @ExceptionHandler(RegistroNaoEncontradoException.class)
+    public ResponseEntity<?> handleRegistroNaoEncontrado(RegistroNaoEncontradoException ex, WebRequest request) {
         Problem problem = Problem.createProblemRecursoNaoEncontrado(ex);
         return handleExceptionInternal(ex, problem, new HttpHeaders(), problem.getStatus(), request);
     }
 
-    @ExceptionHandler(ConditionFailedException.class)
-    public ResponseEntity<?> handleConditionFailed(ConditionFailedException ex, WebRequest request) {
-        HttpStatus status = HttpStatus.UNPROCESSABLE_ENTITY;
+    @ExceptionHandler(PreCondicaoFalhouException.class)
+    public ResponseEntity<?> handlePreCondicaoFalhou(PreCondicaoFalhouException ex, WebRequest request) {
+        HttpStatus status = HttpStatus.PRECONDITION_FAILED;
         String detail = ex.getMessage();
         Problem problem = Problem.createBuilder(status, ProblemType.VIOLACAO_REGRA_NEGOCIO, detail,
                 ExceptionCode.VIOLACAO_REGRA_NEGOCIO, ExceptionType.ERROR, null, detail);
-        return handleExceptionInternal(ex, problem, new HttpHeaders(), status, request);
-    }
-
-    @ExceptionHandler(FormatCPFInvalidException.class)
-    public ResponseEntity<?> handleFormatCPFInvalid(FormatCPFInvalidException ex, WebRequest request) {
-        HttpStatus status = HttpStatus.BAD_REQUEST;
-        String detail = ex.getMessage();
-        Problem problem = Problem.createBuilder(status, ProblemType.DADOS_INVALIDOS, detail,
-                ExceptionCode.ARGUMENTO_INVALIDO, ExceptionType.ERROR, null, detail);
         return handleExceptionInternal(ex, problem, new HttpHeaders(), status, request);
     }
 

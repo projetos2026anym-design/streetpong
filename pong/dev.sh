@@ -4,11 +4,11 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-CONTAINER_NAME="oracle-local"
+CONTAINER_NAME="street-local"
 IMAGE_NAME="gvenzl/oracle-xe:21-slim-faststart"
 DOCKER_PLATFORM="linux/amd64"
 
-HOST_PORT="1521"
+HOST_PORT="1522"
 CONTAINER_PORT="1521"
 
 ORACLE_PASSWORD="oracle"
@@ -112,7 +112,8 @@ SQL
 }
 
 function check_listener() {
-  nc -z localhost "${HOST_PORT}"
+  docker exec -i "${CONTAINER_NAME}" bash -lc "lsnrctl services 2>/dev/null" \
+    | grep -qi "\"${PDB_NAME}\""
 }
 
 function wait_for_oracle() {
@@ -149,8 +150,6 @@ function start_container() {
       --name "${CONTAINER_NAME}" \
       -p "${HOST_PORT}:${CONTAINER_PORT}" \
       -e ORACLE_PASSWORD="${ORACLE_PASSWORD}" \
-      -e APP_USER="${APP_USER}" \
-      -e APP_USER_PASSWORD="${APP_PASSWORD}" \
       "${IMAGE_NAME}"
   fi
 }
@@ -164,19 +163,16 @@ WHENEVER SQLERROR EXIT SQL.SQLCODE;
 ALTER SESSION SET CONTAINER = ${PDB_NAME};
 
 DECLARE
-    v_count NUMBER;
 BEGIN
-    SELECT COUNT(1)
-      INTO v_count
-      FROM dba_users
-     WHERE username = UPPER('${APP_USER}');
-
-    IF v_count = 0 THEN
-        EXECUTE IMMEDIATE 'CREATE USER ${APP_USER} IDENTIFIED BY ${APP_PASSWORD} DEFAULT TABLESPACE USERS TEMPORARY TABLESPACE TEMP QUOTA UNLIMITED ON USERS';
-    ELSE
-        EXECUTE IMMEDIATE 'ALTER USER ${APP_USER} IDENTIFIED BY ${APP_PASSWORD} ACCOUNT UNLOCK';
-        EXECUTE IMMEDIATE 'ALTER USER ${APP_USER} QUOTA UNLIMITED ON USERS';
-    END IF;
+    BEGIN
+        EXECUTE IMMEDIATE 'ALTER USER ${APP_USER} IDENTIFIED BY ${APP_PASSWORD} ACCOUNT UNLOCK QUOTA UNLIMITED ON USERS';
+    EXCEPTION
+        WHEN OTHERS THEN
+            IF SQLCODE = -1918 THEN
+                EXECUTE IMMEDIATE 'CREATE USER ${APP_USER} IDENTIFIED BY ${APP_PASSWORD} DEFAULT TABLESPACE USERS TEMPORARY TABLESPACE TEMP QUOTA UNLIMITED ON USERS';
+            ELSE RAISE;
+            END IF;
+    END;
 END;
 /
 

@@ -1,6 +1,7 @@
 package com.street.pong.model;
 
 import com.street.pong.enums.StatusConsumo;
+import com.street.pong.exception.PreCondicaoFalhouException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -44,10 +45,6 @@ public class Consumo extends UuidEntity {
     private StatusConsumo status;
 
     public Consumo(Usuario usuario, Produto produto, int quantidade) {
-        if (usuario == null) throw new IllegalArgumentException("Usuário é obrigatório");
-        if (produto == null) throw new IllegalArgumentException("Produto é obrigatório");
-        if (quantidade <= 0) throw new IllegalArgumentException("Quantidade deve ser maior que zero");
-
         this.usuario = usuario;
         this.produto = produto;
         this.quantidade = quantidade;
@@ -62,7 +59,7 @@ public class Consumo extends UuidEntity {
     }
 
     public void cancelar() {
-        if (this.status == StatusConsumo.PAGO) throw new IllegalStateException("Consumo já pago não pode ser cancelado");
+        if (this.status == StatusConsumo.PAGO) throw new PreCondicaoFalhouException("Consumo já pago não pode ser cancelado");
         this.status = StatusConsumo.CANCELADO;
     }
 }

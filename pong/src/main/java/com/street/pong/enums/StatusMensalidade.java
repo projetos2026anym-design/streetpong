@@ -1,5 +1,6 @@
 package com.street.pong.enums;
 
+import com.street.pong.exception.EnumInvalidoException;
 import lombok.Getter;
 
 import java.util.Arrays;
@@ -34,7 +35,7 @@ public enum StatusMensalidade {
         }
         StatusMensalidade status = CODIGO_MAP.get(codigo);
         if (status == null) {
-            throw new IllegalArgumentException("StatusMensalidade inválido: " + codigo);
+            throw new EnumInvalidoException("StatusMensalidade inválido: " + codigo);
         }
         return status;
     }

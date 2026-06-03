@@ -1,5 +1,6 @@
 package com.street.pong.enums;
 
+import com.street.pong.exception.EnumInvalidoException;
 import lombok.Getter;
 
 import java.util.Arrays;
@@ -39,26 +40,10 @@ public enum Status {
         Status status = CODIGO_MAP.get(codigo);
 
         if (status == null) {
-            throw new IllegalArgumentException("Status inválido: " + codigo);
+            throw new EnumInvalidoException("Status inválido: " + codigo);
         }
 
         return status;
-    }
-
-    public static Status of(Boolean value) {
-        if (value == null) {
-            return null;
-        }
-
-        return value ? ATIVO : INATIVO;
-    }
-
-    public static List<Status> valoresFiltro() {
-        return List.of(ATIVO, INATIVO);
-    }
-
-    public static List<Status> valoresFiltroAtivo() {
-        return List.of(ATIVO);
     }
 
     public Status ativoInativo() {
@@ -73,10 +58,6 @@ public enum Status {
         return this == EXCLUIDO;
     }
 
+    public boolean isBloqueado() {return  this == BLOQUEADO;}
 
-
-    @Override
-    public String toString() {
-        return codigo;
-    }
 }

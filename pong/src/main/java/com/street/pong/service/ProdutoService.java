@@ -1,12 +1,13 @@
 package com.street.pong.service;
 
+import com.street.pong.dto.produto.AtualizarPrecoRequest;
+import com.street.pong.dto.produto.ProdutoCadastroRequest;
 import com.street.pong.enums.CategoriaProduto;
 import com.street.pong.enums.Status;
 import com.street.pong.model.Produto;
 import com.street.pong.repository.ProdutoRepository;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,13 +18,13 @@ public class ProdutoService extends SuperService<Produto, UUID, ProdutoRepositor
         super(repository);
     }
 
-    public Produto cadastrar(String nome, BigDecimal preco, int estoque, CategoriaProduto categoria) {
-        return save(new Produto(nome, preco, estoque, categoria));
+    public Produto cadastrar(ProdutoCadastroRequest request) {
+        return save(Produto.of(request));
     }
 
-    public Produto atualizarPreco(UUID uuid, BigDecimal novoPreco) {
+    public Produto atualizarPreco(UUID uuid, AtualizarPrecoRequest request) {
         Produto produto = findById(uuid);
-        produto.atualizarPreco(novoPreco);
+        produto.atualizarPreco(request.preco());
         return save(produto);
     }
 

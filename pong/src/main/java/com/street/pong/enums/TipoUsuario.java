@@ -1,5 +1,6 @@
 package com.street.pong.enums;
 
+import com.street.pong.exception.EnumInvalidoException;
 import lombok.Getter;
 
 import java.util.Arrays;
@@ -32,8 +33,12 @@ public enum TipoUsuario {
         }
         TipoUsuario tipo = CODIGO_MAP.get(codigo);
         if (tipo == null) {
-            throw new IllegalArgumentException("TipoUsuario inválido: " + codigo);
+            throw new EnumInvalidoException("TipoUsuario inválido: " + codigo);
         }
         return tipo;
+    }
+
+    public boolean isProfessor() {
+       return this == PROFESSOR;
     }
 }

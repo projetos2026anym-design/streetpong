@@ -1,5 +1,6 @@
 package com.street.pong.repository;
 
+import com.street.pong.enums.SimNao;
 import com.street.pong.model.Aula;
 import com.street.pong.model.HistoricoAula;
 import com.street.pong.model.Usuario;
@@ -17,7 +18,7 @@ public interface HistoricoAulaRepository extends JpaRepository<HistoricoAula, UU
 
     List<HistoricoAula> findByAluno(Usuario aluno);
 
-    List<HistoricoAula> findByAulaAndPresente(Aula aula, boolean presente);
+    List<HistoricoAula> findByAulaAndPresente(Aula aula, SimNao simNao);
 
     Optional<HistoricoAula> findByAulaAndAluno(Aula aula, Usuario aluno);
 
