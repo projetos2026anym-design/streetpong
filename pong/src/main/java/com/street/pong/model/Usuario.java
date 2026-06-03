@@ -1,6 +1,6 @@
 package com.street.pong.model;
 
-import com.street.pong.dto.UsuarioRequest;
+import com.street.pong.dto.usuario.UsuarioCadastroRequest;
 import com.street.pong.enums.Status;
 import com.street.pong.enums.TipoUsuario;
 import jakarta.persistence.Column;
@@ -10,9 +10,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.springframework.util.DigestUtils;
 
-import java.nio.charset.StandardCharsets;
+import static com.street.pong.utils.PasswordUtils.encode;
 
 @Entity
 @Table(name = "usuario")
@@ -36,24 +35,38 @@ public class Usuario extends UuidEntity {
     @Column(nullable = false, length = TipoUsuario.MAX_LENGTH)
     private TipoUsuario tipoUsuario;
 
-    @Column(nullable = false, length = 32)
+    @Column(nullable = false, length = 60)
     private String senha;
 
     @Column(length = 8)
     private String senhaTemporaria;
 
-    public Usuario(String nome, String cpf, String email, TipoUsuario tipoUsuario, String senha) {
-        validarSenha(senha);
+    @Column(length = 20)
+    private String telefone;
+
+    @Column(length = 500)
+    private String fotoCaminho;
+
+    public Usuario(String nome, String cpf, String email, TipoUsuario tipoUsuario, String senha, String telefone) {
         this.nome = nome;
         this.cpf = cpf;
         this.email = email;
         this.tipoUsuario = tipoUsuario;
         this.status = Status.ATIVO;
-        this.senha = toMd5(senha);
+        this.senha = encode(senha);
+        this.telefone = telefone;
     }
 
-    public static Usuario of(UsuarioRequest request) {
-        return new Usuario(request.nome(), request.cpf(), request.email(), TipoUsuario.ALUNO, request.senha());
+    public static Usuario of(UsuarioCadastroRequest request) {
+        return new Usuario(request.nome(), request.cpf(), request.email(), TipoUsuario.ALUNO, request.senha(), request.telefone());
+    }
+
+    public void definirFoto(String fotoCaminho) {
+        this.fotoCaminho = fotoCaminho;
+    }
+
+    public void alterarTelefone(String telefone) {
+        this.telefone = telefone;
     }
 
     public void alterarNome(String nome) {
@@ -81,14 +94,10 @@ public class Usuario extends UuidEntity {
     }
 
     public void alterarSenha(String senha) {
-        validarSenha(senha);
-        this.senha = toMd5(senha);
+        this.senha = encode(senha);
     }
 
     public void definirSenhaTemporaria(String senhaTemporaria) {
-        if (senhaTemporaria == null || senhaTemporaria.length() != 8) {
-            throw new IllegalArgumentException("Senha temporária deve ter exatamente 8 caracteres");
-        }
         this.senhaTemporaria = senhaTemporaria;
     }
 
@@ -96,13 +105,4 @@ public class Usuario extends UuidEntity {
         this.senhaTemporaria = null;
     }
 
-    private void validarSenha(String senha) {
-        if (senha == null || senha.length() < 8) {
-            throw new IllegalArgumentException("Senha deve ter no mínimo 8 caracteres");
-        }
-    }
-
-    private String toMd5(String valor) {
-        return DigestUtils.md5DigestAsHex(valor.getBytes(StandardCharsets.UTF_8));
-    }
 }

@@ -14,13 +14,13 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "aula")
+@Table(name = "aula", schema = "PONG")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Aula extends UuidEntity {
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "uuid_professor", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "uuid_professor")
     private Usuario professor;
 
     @Column(name = "data_hora", nullable = false)
@@ -39,11 +39,6 @@ public class Aula extends UuidEntity {
     private String descricao;
 
     public Aula(Usuario professor, LocalDateTime dataHora, int duracaoMinutos, int capacidade) {
-        if (professor == null) throw new IllegalArgumentException("Professor é obrigatório");
-        if (dataHora == null) throw new IllegalArgumentException("Data/hora é obrigatória");
-        if (duracaoMinutos <= 0) throw new IllegalArgumentException("Duração deve ser maior que zero");
-        if (capacidade <= 0) throw new IllegalArgumentException("Capacidade deve ser maior que zero");
-
         this.professor = professor;
         this.dataHora = dataHora;
         this.duracaoMinutos = duracaoMinutos;
@@ -51,9 +46,12 @@ public class Aula extends UuidEntity {
         this.status = Status.ATIVO;
     }
 
-    public void reagendar(LocalDateTime novaDataHora) {
-        if (novaDataHora == null) throw new IllegalArgumentException("Nova data/hora é obrigatória");
-        this.dataHora = novaDataHora;
+    public void atribuirProfessor(Usuario professor) {
+        this.professor = professor;
+    }
+
+    public void reagendar(LocalDateTime novaData) {
+        this.dataHora = novaData;
     }
 
     public void cancelar() {

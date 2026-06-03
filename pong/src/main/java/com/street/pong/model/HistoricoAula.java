@@ -1,5 +1,6 @@
 package com.street.pong.model;
 
+import com.street.pong.enums.SimNao;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -32,26 +33,22 @@ public class HistoricoAula extends UuidEntity {
     private Usuario aluno;
 
     @Column(nullable = false)
-    private boolean presente;
+    private SimNao presente = SimNao.NAO;
 
     @Column(length = 500)
     private String observacao;
 
     public HistoricoAula(Aula aula, Usuario aluno) {
-        if (aula == null) throw new IllegalArgumentException("Aula é obrigatória");
-        if (aluno == null) throw new IllegalArgumentException("Aluno é obrigatório");
-
         this.aula = aula;
         this.aluno = aluno;
-        this.presente = false;
     }
 
     public void confirmarPresenca() {
-        this.presente = true;
+        this.presente = SimNao.SIM;
     }
 
     public void registrarFalta() {
-        this.presente = false;
+        this.presente = SimNao.NAO;
     }
 
     public void adicionarObservacao(String observacao) {

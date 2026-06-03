@@ -24,24 +24,13 @@ public class Telefone extends UuidEntity {
     private String numero;
 
     @ManyToOne(optional = false)
-    @JoinColumn(name = "pessoa_id", nullable = false)
-    private Pessoa pessoa;
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
 
-    public Telefone(String ddd, String numero, Pessoa pessoa) {
-        if (!isValido(ddd, numero)) {
-            throw new IllegalArgumentException("Telefone inválido");
-        }
-        if (pessoa == null) {
-            throw new IllegalArgumentException("Telefone precisa estar vinculado a uma pessoa");
-        }
+    public Telefone(String ddd, String numero, Usuario usuario) {
         this.ddd = ddd;
         this.numero = numero;
-        this.pessoa = pessoa;
-    }
-
-    private boolean isValido(String ddd, String numero) {
-        return ddd != null && ddd.matches("\\d{2}")
-                && numero != null && numero.matches("\\d{8,9}");
+        this.usuario = usuario;
     }
 
     public String formatado() {

@@ -1,5 +1,7 @@
 package com.street.pong.exception;
 
+import com.street.pong.exception.core.AcessoNegadoException;
+
 import java.io.Serial;
 
 public class SemRoleException extends AcessoNegadoException {

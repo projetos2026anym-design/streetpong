@@ -1,7 +1,9 @@
 package com.street.pong.model;
 
+import com.street.pong.dto.produto.ProdutoCadastroRequest;
 import com.street.pong.enums.CategoriaProduto;
 import com.street.pong.enums.Status;
+import com.street.pong.exception.PreCondicaoFalhouException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -35,32 +37,29 @@ public class Produto extends UuidEntity {
     @Column(length = 300)
     private String descricao;
 
-    public Produto(String nome, BigDecimal preco, int estoque, CategoriaProduto categoria) {
-        if (nome == null || nome.isBlank()) throw new IllegalArgumentException("Nome do produto é obrigatório");
-        if (preco == null || preco.compareTo(BigDecimal.ZERO) < 0) throw new IllegalArgumentException("Preço inválido");
-        if (estoque < 0) throw new IllegalArgumentException("Estoque não pode ser negativo");
-        if (categoria == null) throw new IllegalArgumentException("Categoria é obrigatória");
-
-        this.nome = nome;
-        this.preco = preco;
-        this.estoque = estoque;
-        this.categoria = categoria;
+    private Produto(ProdutoCadastroRequest request) {
+        this.nome = request.nome();
+        this.preco = request.preco();
+        this.estoque = request.estoque();
+        this.categoria = request.categoria();
+        this.descricao = request.descricao();
         this.status = Status.ATIVO;
     }
 
+    public static Produto of(ProdutoCadastroRequest request) {
+        return new Produto(request);
+    }
+
     public void atualizarPreco(BigDecimal novoPreco) {
-        if (novoPreco == null || novoPreco.compareTo(BigDecimal.ZERO) < 0) throw new IllegalArgumentException("Preço inválido");
         this.preco = novoPreco;
     }
 
     public void adicionarEstoque(int quantidade) {
-        if (quantidade <= 0) throw new IllegalArgumentException("Quantidade deve ser maior que zero");
         this.estoque += quantidade;
     }
 
     public void removerEstoque(int quantidade) {
-        if (quantidade <= 0) throw new IllegalArgumentException("Quantidade deve ser maior que zero");
-        if (this.estoque < quantidade) throw new IllegalStateException("Estoque insuficiente");
+        if (this.estoque < quantidade) throw new PreCondicaoFalhouException("Estoque insuficiente");
         this.estoque -= quantidade;
     }
 

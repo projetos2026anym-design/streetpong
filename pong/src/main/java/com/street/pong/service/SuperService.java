@@ -1,5 +1,6 @@
 package com.street.pong.service;
 
+import com.street.pong.exception.RegistroNaoEncontradoException;
 import com.street.pong.model.UuidEntity;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +21,7 @@ public abstract class SuperService<T extends UuidEntity, I extends Serializable,
 
     public T findById(I id) {
         return repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Registro não encontrado"));
+                .orElseThrow(() -> new RegistroNaoEncontradoException("Registro não encontrado"));
     }
 
     public void delete(T entidade) {

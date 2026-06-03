@@ -1,5 +1,7 @@
 package com.street.pong.service;
 
+import com.street.pong.enums.SimNao;
+import com.street.pong.exception.PreCondicaoFalhouException;
 import com.street.pong.model.Aula;
 import com.street.pong.model.HistoricoAula;
 import com.street.pong.model.Usuario;
@@ -18,9 +20,18 @@ public class HistoricoAulaService extends SuperService<HistoricoAula, UUID, Hist
 
     public HistoricoAula inscrever(Aula aula, Usuario aluno) {
         if (repository.existsByAulaAndAluno(aula, aluno)) {
-            throw new IllegalStateException("Aluno já inscrito nesta aula");
+            throw new PreCondicaoFalhouException("Aluno já inscrito nesta aula");
+        }
+        if (repository.findByAula(aula).size() >= aula.getCapacidade()) {
+            throw new PreCondicaoFalhouException("Aula já atingiu a capacidade máxima");
         }
         return save(new HistoricoAula(aula, aluno));
+    }
+
+    public void removerAluno(Aula aula, Usuario aluno) {
+        HistoricoAula historico = repository.findByAulaAndAluno(aula, aluno)
+                .orElseThrow(() -> new PreCondicaoFalhouException("Aluno não está inscrito nesta aula"));
+        repository.delete(historico);
     }
 
     public HistoricoAula confirmarPresenca(UUID uuid) {
@@ -44,10 +55,10 @@ public class HistoricoAulaService extends SuperService<HistoricoAula, UUID, Hist
     }
 
     public List<HistoricoAula> listarPresentes(Aula aula) {
-        return repository.findByAulaAndPresente(aula, true);
+        return repository.findByAulaAndPresente(aula, SimNao.SIM);
     }
 
     public List<HistoricoAula> listarFaltosos(Aula aula) {
-        return repository.findByAulaAndPresente(aula, false);
+        return repository.findByAulaAndPresente(aula, SimNao.NAO);
     }
 }

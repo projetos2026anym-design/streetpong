@@ -1,5 +1,6 @@
 package com.street.pong.enums;
 
+import com.street.pong.exception.EnumInvalidoException;
 import lombok.Getter;
 
 import java.util.Arrays;
@@ -11,8 +12,7 @@ import java.util.stream.Collectors;
 public enum CategoriaProduto {
 
     BEBIDA("B", "BEBIDA"),
-    LANCHE("L", "LANCHE"),
-    EQUIPAMENTO("E", "EQUIPAMENTO"),
+    MATERIAL("M", "MATERIAL"),
     OUTRO("O", "OUTRO");
 
     public static final int MAX_LENGTH = 1;
@@ -34,7 +34,7 @@ public enum CategoriaProduto {
         }
         CategoriaProduto categoria = CODIGO_MAP.get(codigo);
         if (categoria == null) {
-            throw new IllegalArgumentException("CategoriaProduto inválida: " + codigo);
+            throw new EnumInvalidoException("CategoriaProduto inválida: " + codigo);
         }
         return categoria;
     }

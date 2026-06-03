@@ -1,6 +1,7 @@
 package com.street.pong.service;
 
 import com.street.pong.enums.Status;
+import com.street.pong.exception.PreCondicaoFalhouException;
 import com.street.pong.model.Aula;
 import com.street.pong.model.Usuario;
 import com.street.pong.repository.AulaRepository;
@@ -21,15 +22,24 @@ public class AulaService extends SuperService<Aula, UUID, AulaRepository> {
         return save(new Aula(professor, dataHora, duracaoMinutos, capacidade));
     }
 
-    public Aula reagendar(UUID uuid, LocalDateTime novaDataHora) {
+    public Aula reagendar(UUID uuid, LocalDateTime novaData) {
         Aula aula = findById(uuid);
-        aula.reagendar(novaDataHora);
+        aula.reagendar(novaData);
         return save(aula);
     }
 
     public Aula cancelar(UUID uuid) {
         Aula aula = findById(uuid);
         aula.cancelar();
+        return save(aula);
+    }
+
+    public Aula atribuirProfessor(UUID uuid, Usuario usuario) {
+        if (!usuario.getTipoUsuario().isProfessor()) {
+            throw new PreCondicaoFalhouException("Usuário informado não é professor.");
+        }
+        Aula aula = findById(uuid);
+        aula.atribuirProfessor(usuario);
         return save(aula);
     }
 

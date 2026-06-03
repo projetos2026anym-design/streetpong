@@ -1,5 +1,6 @@
 package com.street.pong.service;
 
+import com.street.pong.exception.PreCondicaoFalhouException;
 import com.street.pong.enums.StatusMensalidade;
 import com.street.pong.model.Mensalidade;
 import com.street.pong.model.Usuario;
@@ -20,7 +21,7 @@ public class MensalidadeService extends SuperService<Mensalidade, UUID, Mensalid
 
     public Mensalidade registrar(Usuario usuario, BigDecimal valor, int mes, int ano, LocalDate dataVencimento) {
         if (repository.existsByUsuarioAndMesReferenciaAndAnoReferencia(usuario, mes, ano)) {
-            throw new IllegalStateException("Mensalidade já registrada para este mês/ano");
+            throw new PreCondicaoFalhouException("Mensalidade já registrada para este mês/ano");
         }
         return save(new Mensalidade(usuario, valor, mes, ano, dataVencimento));
     }

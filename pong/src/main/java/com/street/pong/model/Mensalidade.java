@@ -1,6 +1,7 @@
 package com.street.pong.model;
 
 import com.street.pong.enums.StatusMensalidade;
+import com.street.pong.exception.PreCondicaoFalhouException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -46,12 +47,6 @@ public class Mensalidade extends UuidEntity {
     private String observacao;
 
     public Mensalidade(Usuario usuario, BigDecimal valor, int mesReferencia, int anoReferencia, LocalDate dataVencimento) {
-        if (usuario == null) throw new IllegalArgumentException("Usuário é obrigatório");
-        if (valor == null || valor.compareTo(BigDecimal.ZERO) < 0) throw new IllegalArgumentException("Valor inválido");
-        if (mesReferencia < 1 || mesReferencia > 12) throw new IllegalArgumentException("Mês de referência inválido");
-        if (anoReferencia < 2000) throw new IllegalArgumentException("Ano de referência inválido");
-        if (dataVencimento == null) throw new IllegalArgumentException("Data de vencimento é obrigatória");
-
         this.usuario = usuario;
         this.valor = valor;
         this.mesReferencia = mesReferencia;
@@ -61,13 +56,12 @@ public class Mensalidade extends UuidEntity {
     }
 
     public void registrarPagamento(LocalDate dataPagamento) {
-        if (dataPagamento == null) throw new IllegalArgumentException("Data de pagamento é obrigatória");
         this.dataPagamento = dataPagamento;
         this.status = StatusMensalidade.PAGO;
     }
 
     public void marcarAtrasado() {
-        if (this.status != StatusMensalidade.PENDENTE) throw new IllegalStateException("Somente mensalidades pendentes podem ser marcadas como atrasadas");
+        if (this.status != StatusMensalidade.PENDENTE) throw new PreCondicaoFalhouException("Somente mensalidades pendentes podem ser marcadas como atrasadas");
         this.status = StatusMensalidade.ATRASADO;
     }
 
